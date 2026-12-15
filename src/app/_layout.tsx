@@ -20,45 +20,50 @@ export default function RootLayout() {
         <Stack.Screen
           name="produk-form"
           options={{
-            title: "Form Data Produk",
-            headerStyle: { backgroundColor: "#FFFFFF" },
-            headerTintColor: "#0F172A",
+            title: "FORM DATA PRODUK",
+            headerStyle: { backgroundColor: "#F5F0E6" },
+            headerTintColor: "#000000",
+            headerTitleStyle: { fontWeight: "900" },
             headerShadowVisible: false,
           }}
         />
         <Stack.Screen
           name="pelanggan"
           options={{
-            title: "Data Pelanggan",
-            headerStyle: { backgroundColor: "#FFFFFF" },
-            headerTintColor: "#0F172A",
+            title: "DATA PELANGGAN",
+            headerStyle: { backgroundColor: "#F5F0E6" },
+            headerTintColor: "#000000",
+            headerTitleStyle: { fontWeight: "900" },
             headerShadowVisible: false,
           }}
         />
         <Stack.Screen
           name="pelanggan-form"
           options={{
-            title: "Form Data Pelanggan",
-            headerStyle: { backgroundColor: "#FFFFFF" },
-            headerTintColor: "#0F172A",
+            title: "FORM DATA PELANGGAN",
+            headerStyle: { backgroundColor: "#F5F0E6" },
+            headerTintColor: "#000000",
+            headerTitleStyle: { fontWeight: "900" },
             headerShadowVisible: false,
           }}
         />
         <Stack.Screen
           name="supplier"
           options={{
-            title: "Data Supplier",
-            headerStyle: { backgroundColor: "#FFFFFF" },
-            headerTintColor: "#0F172A",
+            title: "DATA SUPPLIER",
+            headerStyle: { backgroundColor: "#F5F0E6" },
+            headerTintColor: "#000000",
+            headerTitleStyle: { fontWeight: "900" },
             headerShadowVisible: false,
           }}
         />
         <Stack.Screen
           name="supplier-form"
           options={{
-            title: "Form Data Supplier",
-            headerStyle: { backgroundColor: "#FFFFFF" },
-            headerTintColor: "#0F172A",
+            title: "FORM DATA SUPPLIER",
+            headerStyle: { backgroundColor: "#F5F0E6" },
+            headerTintColor: "#000000",
+            headerTitleStyle: { fontWeight: "900" },
             headerShadowVisible: false,
           }}
         />

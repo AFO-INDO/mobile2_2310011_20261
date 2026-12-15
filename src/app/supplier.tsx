@@ -5,12 +5,12 @@ import {
   SupplierData,
 } from "@/services/supplierService";
 import { produkStyles } from "@/styles/produkStyles";
+import { showConfirm, showNotification } from "@/utils/alert";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   RefreshControl,
   Text,
@@ -39,7 +39,7 @@ export default function SupplierScreen() {
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : "Gagal memuat data supplier.";
-      Alert.alert("Terjadi Kesalahan", msg);
+      showNotification("Terjadi Kesalahan", msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -53,37 +53,30 @@ export default function SupplierScreen() {
   );
 
   const handleHapus = (item: SupplierData) => {
-    Alert.alert(
+    showConfirm(
       "Hapus Supplier",
       `Yakin ingin menghapus supplier "${item.nama_supplier}"?`,
-      [
-        { text: "Batal", style: "cancel" },
-        {
-          text: "Hapus",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              const session = await getAuthSession();
-              if (!session?.token) return;
-              await deleteSupplierApi(session.token, item.id);
-              loadData(search);
-            } catch (error) {
-              const msg =
-                error instanceof Error
-                  ? error.message
-                  : "Gagal menghapus supplier.";
-              Alert.alert("Hapus Gagal", msg);
-            }
-          },
-        },
-      ],
+      async () => {
+        try {
+          const session = await getAuthSession();
+          if (!session?.token) return;
+          await deleteSupplierApi(session.token, item.id);
+          loadData(search);
+        } catch (error) {
+          const msg =
+            error instanceof Error
+              ? error.message
+              : "Gagal menghapus supplier.";
+          showNotification("Hapus Gagal", msg);
+        }
+      },
     );
   };
 
   const renderItem = ({ item }: { item: SupplierData }) => (
     <View style={produkStyles.productCard}>
       <View style={produkStyles.productThumb}>
-        <Ionicons name="business-outline" size={30} color="#2563EB" />
+        <Ionicons name="business-outline" size={30} color="#000000" />
       </View>
 
       <View style={produkStyles.productBody}>
@@ -117,13 +110,13 @@ export default function SupplierScreen() {
                 } as never)
               }
             >
-              <Ionicons name="create-outline" size={17} color="#2563EB" />
+              <Ionicons name="create-outline" size={17} color="#000000" />
             </TouchableOpacity>
             <TouchableOpacity
               style={produkStyles.btnDelete}
               onPress={() => handleHapus(item)}
             >
-              <Ionicons name="trash-outline" size={17} color="#DC2626" />
+              <Ionicons name="trash-outline" size={17} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
@@ -195,7 +188,7 @@ export default function SupplierScreen() {
         activeOpacity={0.85}
         onPress={() => router.push("/supplier-form" as never)}
       >
-        <Ionicons name="add" size={22} color="#FFFFFF" />
+        <Ionicons name="add" size={22} color="#000000" />
         <Text style={produkStyles.fabText}>Tambah</Text>
       </TouchableOpacity>
     </View>

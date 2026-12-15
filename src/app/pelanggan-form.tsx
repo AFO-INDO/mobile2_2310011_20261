@@ -5,12 +5,12 @@ import {
   updatePelangganApi,
 } from "@/services/pelangganService";
 import { produkStyles } from "@/styles/produkStyles";
+import { showNotification } from "@/utils/alert";
 import { Ionicons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -56,7 +56,7 @@ export default function PelangganFormScreen() {
           error instanceof Error
             ? error.message
             : "Gagal memuat detail pelanggan.";
-        Alert.alert("Error", msg);
+        showNotification("Error", msg);
       } finally {
         setLoadingInit(false);
       }
@@ -67,7 +67,7 @@ export default function PelangganFormScreen() {
 
   const handleSimpan = async () => {
     if (!kodePelanggan.trim() || !namaPelanggan.trim()) {
-      Alert.alert(
+      showNotification(
         "Input Belum Lengkap",
         "Kode pelanggan dan nama pelanggan wajib diisi.",
       );
@@ -94,13 +94,17 @@ export default function PelangganFormScreen() {
         ? await updatePelangganApi(session.token, pelangganId, payload)
         : await createPelangganApi(session.token, payload);
 
-      Alert.alert("Berhasil", res.message, [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+      showNotification("Berhasil", res.message, () => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace("/pelanggan");
+        }
+      });
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : "Gagal menyimpan pelanggan.";
-      Alert.alert("Simpan Gagal", msg);
+      showNotification("Simpan Gagal", msg);
     } finally {
       setSaving(false);
     }
@@ -212,7 +216,7 @@ export default function PelangganFormScreen() {
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <>
-              <Ionicons name="save-outline" size={20} color="#FFFFFF" />
+              <Ionicons name="save-outline" size={20} color="#000000" />
               <Text style={produkStyles.submitButtonText}>
                 {isEdit ? "Simpan Perubahan Pelanggan" : "Simpan Data Pelanggan"}
               </Text>

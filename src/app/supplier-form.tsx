@@ -5,12 +5,12 @@ import {
   updateSupplierApi,
 } from "@/services/supplierService";
 import { produkStyles } from "@/styles/produkStyles";
+import { showNotification } from "@/utils/alert";
 import { Ionicons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -58,7 +58,7 @@ export default function SupplierFormScreen() {
           error instanceof Error
             ? error.message
             : "Gagal memuat detail supplier.";
-        Alert.alert("Error", msg);
+        showNotification("Error", msg);
       } finally {
         setLoadingInit(false);
       }
@@ -69,7 +69,7 @@ export default function SupplierFormScreen() {
 
   const handleSimpan = async () => {
     if (!kodeSupplier.trim() || !namaSupplier.trim() || !noHp.trim()) {
-      Alert.alert(
+      showNotification(
         "Input Belum Lengkap",
         "Kode supplier, nama supplier, dan nomor HP wajib diisi.",
       );
@@ -97,13 +97,17 @@ export default function SupplierFormScreen() {
         ? await updateSupplierApi(session.token, supplierId, payload)
         : await createSupplierApi(session.token, payload);
 
-      Alert.alert("Berhasil", res.message, [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+      showNotification("Berhasil", res.message, () => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace("/supplier");
+        }
+      });
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : "Gagal menyimpan supplier.";
-      Alert.alert("Simpan Gagal", msg);
+      showNotification("Simpan Gagal", msg);
     } finally {
       setSaving(false);
     }
@@ -226,7 +230,7 @@ export default function SupplierFormScreen() {
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <>
-              <Ionicons name="save-outline" size={20} color="#FFFFFF" />
+              <Ionicons name="save-outline" size={20} color="#000000" />
               <Text style={produkStyles.submitButtonText}>
                 {isEdit ? "Simpan Perubahan Supplier" : "Simpan Data Supplier"}
               </Text>

@@ -9,13 +9,13 @@ import {
   ProdukData,
 } from "@/services/produkService";
 import { produkStyles } from "@/styles/produkStyles";
+import { showConfirm, showNotification } from "@/utils/alert";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   RefreshControl,
   ScrollView,
@@ -55,7 +55,7 @@ export default function ProdukScreen() {
       } catch (error) {
         const msg =
           error instanceof Error ? error.message : "Gagal memuat katalog produk.";
-        Alert.alert("Terjadi Kesalahan", msg);
+        showNotification("Terjadi Kesalahan", msg);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -72,28 +72,21 @@ export default function ProdukScreen() {
   );
 
   const handleHapus = (item: ProdukData) => {
-    Alert.alert(
+    showConfirm(
       "Hapus Produk",
       `Yakin ingin menghapus "${item.nama_produk}" beserta data stoknya?`,
-      [
-        { text: "Batal", style: "cancel" },
-        {
-          text: "Hapus",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              const session = await getAuthSession();
-              if (!session?.token) return;
-              await deleteProdukApi(session.token, item.id);
-              loadData(search, selectedKategoriId);
-            } catch (error) {
-              const msg =
-                error instanceof Error ? error.message : "Gagal menghapus produk.";
-              Alert.alert("Hapus Gagal", msg);
-            }
-          },
-        },
-      ],
+      async () => {
+        try {
+          const session = await getAuthSession();
+          if (!session?.token) return;
+          await deleteProdukApi(session.token, item.id);
+          loadData(search, selectedKategoriId);
+        } catch (error) {
+          const msg =
+            error instanceof Error ? error.message : "Gagal menghapus produk.";
+          showNotification("Hapus Gagal", msg);
+        }
+      },
     );
   };
 
@@ -115,7 +108,7 @@ export default function ProdukScreen() {
               transition={200}
             />
           ) : (
-            <Ionicons name="cube-outline" size={30} color="#2563EB" />
+            <Ionicons name="cube-outline" size={30} color="#000000" />
           )}
         </View>
 
@@ -177,13 +170,13 @@ export default function ProdukScreen() {
                   } as never)
                 }
               >
-                <Ionicons name="create-outline" size={17} color="#2563EB" />
+                <Ionicons name="create-outline" size={17} color="#000000" />
               </TouchableOpacity>
               <TouchableOpacity
                 style={produkStyles.btnDelete}
                 onPress={() => handleHapus(item)}
               >
-                <Ionicons name="trash-outline" size={17} color="#DC2626" />
+                <Ionicons name="trash-outline" size={17} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
           </View>
@@ -307,7 +300,7 @@ export default function ProdukScreen() {
         activeOpacity={0.85}
         onPress={() => router.push("/produk-form" as never)}
       >
-        <Ionicons name="add" size={22} color="#FFFFFF" />
+        <Ionicons name="add" size={22} color="#000000" />
         <Text style={produkStyles.fabText}>Tambah</Text>
       </TouchableOpacity>
     </View>

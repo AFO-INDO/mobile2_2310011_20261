@@ -12,6 +12,7 @@ import {
   updateProdukApi,
 } from "@/services/produkService";
 import { produkStyles } from "@/styles/produkStyles";
+import { showNotification } from "@/utils/alert";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -19,7 +20,6 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -100,7 +100,7 @@ export default function ProdukFormScreen() {
       } catch (error) {
         const msg =
           error instanceof Error ? error.message : "Gagal memuat formulir produk.";
-        Alert.alert("Error", msg);
+        showNotification("Error", msg);
       } finally {
         setLoadingInit(false);
       }
@@ -113,13 +113,13 @@ export default function ProdukFormScreen() {
     if (source === "camera") {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("Izin Kamera Ditolak", "Aktifkan izin kamera terlebih dahulu.");
+        showNotification("Izin Kamera Ditolak", "Aktifkan izin kamera terlebih dahulu.");
         return;
       }
     } else {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("Izin Galeri Ditolak", "Aktifkan izin galeri terlebih dahulu.");
+        showNotification("Izin Galeri Ditolak", "Aktifkan izin galeri terlebih dahulu.");
         return;
       }
     }
@@ -140,7 +140,7 @@ export default function ProdukFormScreen() {
 
     const asset = res.assets[0];
     if (asset.fileSize && asset.fileSize > MAX_GAMBAR_BYTES) {
-      Alert.alert("Ukuran Terlalu Besar", "Maksimal gambar produk adalah 5 MB.");
+      showNotification("Ukuran Terlalu Besar", "Maksimal gambar produk adalah 5 MB.");
       return;
     }
 
@@ -173,7 +173,7 @@ export default function ProdukFormScreen() {
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : "Gagal menambahkan data baru.";
-      Alert.alert("Gagal", msg);
+      showNotification("Gagal", msg);
     } finally {
       setSavingQuick(false);
     }
@@ -189,7 +189,7 @@ export default function ProdukFormScreen() {
       !hargaJual.trim() ||
       (!isEdit && !stokAwal.trim())
     ) {
-      Alert.alert("Input Belum Lengkap", "Lengkapi seluruh kolom bertanda wajib.");
+      showNotification("Input Belum Lengkap", "Lengkapi seluruh kolom bertanda wajib.");
       return;
     }
 
@@ -218,13 +218,17 @@ export default function ProdukFormScreen() {
         ? await updateProdukApi(session.token, produkId, payload)
         : await createProdukApi(session.token, payload);
 
-      Alert.alert("Berhasil", res.message, [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+      showNotification("Berhasil", res.message, () => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace("/(tabs)/produk");
+        }
+      });
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : "Gagal menyimpan data produk.";
-      Alert.alert("Simpan Gagal", msg);
+      showNotification("Simpan Gagal", msg);
     } finally {
       setSaving(false);
     }
@@ -278,14 +282,14 @@ export default function ProdukFormScreen() {
               style={produkStyles.photoBtn}
               onPress={() => handlePilihGambar("camera")}
             >
-              <Ionicons name="camera-outline" size={18} color="#2563EB" />
+              <Ionicons name="camera-outline" size={18} color="#000000" />
               <Text style={produkStyles.photoBtnText}>Kamera</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={produkStyles.photoBtn}
               onPress={() => handlePilihGambar("gallery")}
             >
-              <Ionicons name="images-outline" size={18} color="#2563EB" />
+              <Ionicons name="images-outline" size={18} color="#000000" />
               <Text style={produkStyles.photoBtnText}>Galeri</Text>
             </TouchableOpacity>
           </View>
@@ -497,7 +501,7 @@ export default function ProdukFormScreen() {
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <>
-              <Ionicons name="save-outline" size={20} color="#FFFFFF" />
+              <Ionicons name="save-outline" size={20} color="#000000" />
               <Text style={produkStyles.submitButtonText}>
                 {isEdit ? "Simpan Perubahan Produk" : "Simpan Produk & Stok Awal"}
               </Text>
@@ -538,7 +542,7 @@ export default function ProdukFormScreen() {
                 onPress={() => setQuickModal(null)}
                 disabled={savingQuick}
               >
-                <Text style={{ fontWeight: "700", color: "#475569" }}>Batal</Text>
+                <Text style={{ fontWeight: "900", color: "#000000" }}>Batal</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={produkStyles.modalBtnSave}
@@ -546,9 +550,9 @@ export default function ProdukFormScreen() {
                 disabled={savingQuick}
               >
                 {savingQuick ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <ActivityIndicator color="#000000" />
                 ) : (
-                  <Text style={{ fontWeight: "700", color: "#FFFFFF" }}>Simpan</Text>
+                  <Text style={{ fontWeight: "900", color: "#000000" }}>Simpan</Text>
                 )}
               </TouchableOpacity>
             </View>
