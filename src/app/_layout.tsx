@@ -17,6 +17,51 @@ export default function RootLayout() {
             gestureEnabled: false,
           }}
         />
+        <Stack.Screen
+          name="produk-form"
+          options={{
+            title: "Form Data Produk",
+            headerStyle: { backgroundColor: "#FFFFFF" },
+            headerTintColor: "#0F172A",
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="pelanggan"
+          options={{
+            title: "Data Pelanggan",
+            headerStyle: { backgroundColor: "#FFFFFF" },
+            headerTintColor: "#0F172A",
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="pelanggan-form"
+          options={{
+            title: "Form Data Pelanggan",
+            headerStyle: { backgroundColor: "#FFFFFF" },
+            headerTintColor: "#0F172A",
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="supplier"
+          options={{
+            title: "Data Supplier",
+            headerStyle: { backgroundColor: "#FFFFFF" },
+            headerTintColor: "#0F172A",
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="supplier-form"
+          options={{
+            title: "Form Data Supplier",
+            headerStyle: { backgroundColor: "#FFFFFF" },
+            headerTintColor: "#0F172A",
+            headerShadowVisible: false,
+          }}
+        />
       </Stack>
     </StoreProvider>
   );

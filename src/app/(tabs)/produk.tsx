@@ -1,9 +1,23 @@
-import { ProdukItem, useStore } from "@/context/StoreContext";
-import { tabStyles } from "@/styles/tabStyles";
-import { showConfirm, showNotification } from "@/utils/alert";
-import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { getStorageImageUrl } from "@/config/api";
+import { getAuthSession } from "@/services/authService";
 import {
+  deleteProdukApi,
+  fetchProdukApi,
+  fetchReferensiProdukApi,
+  formatRupiah,
+  KategoriData,
+  ProdukData,
+} from "@/services/produkService";
+import { produkStyles } from "@/styles/produkStyles";
+import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  RefreshControl,
   ScrollView,
   Text,
   TextInput,
@@ -11,493 +25,291 @@ import {
   View,
 } from "react-native";
 
-const AVAILABLE_KATEGORI = ["Sembako", "Minuman", "Snack"];
-
 export default function ProdukScreen() {
-  const { produkList, addProduk, updateProduk, deleteProduk } = useStore();
+  const [daftarProduk, setDaftarProduk] = useState<ProdukData[]>([]);
+  const [daftarKategori, setDaftarKategori] = useState<KategoriData[]>([]);
+  const [ringkasan, setRingkasan] = useState({ total_produk: 0, stok_menipis: 0 });
+  const [search, setSearch] = useState("");
+  const [selectedKategoriId, setSelectedKategoriId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedKategori, setSelectedKategori] = useState("Semua");
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-
-  // Form State
-  const [namaInput, setNamaInput] = useState("");
-  const [kategoriInput, setKategoriInput] = useState("Sembako");
-  const [hargaInput, setHargaInput] = useState("");
-  const [stokInput, setStokInput] = useState("");
-
-  const resetForm = () => {
-    setNamaInput("");
-    setKategoriInput("Sembako");
-    setHargaInput("");
-    setStokInput("");
-    setEditingId(null);
-    setIsFormOpen(false);
-  };
-
-  const handleOpenAddForm = () => {
-    setEditingId(null);
-    setNamaInput("");
-    setKategoriInput("Sembako");
-    setHargaInput("");
-    setStokInput("");
-    setIsFormOpen(true);
-  };
-
-  const handleEditPress = (item: ProdukItem) => {
-    setEditingId(item.id);
-    setNamaInput(item.nama);
-    setKategoriInput(item.kategori);
-    setHargaInput(item.harga.toString());
-    setStokInput(item.stok.toString());
-    setIsFormOpen(true);
-  };
-
-  const handleSimpanProduk = () => {
-    const trimmedNama = namaInput.trim();
-    if (!trimmedNama || !hargaInput.trim() || !stokInput.trim()) {
-      showNotification(
-        "Form Belum Lengkap",
-        "Silakan lengkapi semua kolom produk.",
-      );
-      return;
-    }
-
-    const hargaNum = parseInt(hargaInput.replace(/[^0-9]/g, ""), 10);
-    const stokNum = parseInt(stokInput.replace(/[^0-9]/g, ""), 10);
-
-    if (isNaN(hargaNum) || hargaNum <= 0) {
-      showNotification(
-        "Harga Tidak Valid",
-        "Harga jual produk harus lebih dari Rp 0.",
-      );
-      return;
-    }
-
-    if (isNaN(stokNum) || stokNum < 0) {
-      showNotification(
-        "Stok Tidak Valid",
-        "Stok produk tidak boleh bernilai negatif.",
-      );
-      return;
-    }
-
-    if (editingId) {
-      // Mode Edit Produk
-      updateProduk(editingId, {
-        nama: trimmedNama,
-        kategori: kategoriInput,
-        harga: hargaNum,
-        stok: stokNum,
-      });
-      showNotification(
-        "Berhasil Diperbarui",
-        `Data produk "${trimmedNama}" berhasil disimpan.`,
-      );
-    } else {
-      // Mode Tambah Produk Baru
-      addProduk({
-        nama: trimmedNama,
-        kategori: kategoriInput,
-        harga: hargaNum,
-        stok: stokNum,
-      });
-      showNotification(
-        "Sukses",
-        `Produk "${trimmedNama}" berhasil ditambahkan ke katalog.`,
-      );
-    }
-
-    resetForm();
-  };
-
-  const handleHapusProduk = (id: string, nama: string) => {
-    showConfirm(
-      "Hapus Produk",
-      `Apakah Anda yakin ingin menghapus "${nama}" dari katalog?`,
-      () => {
-        deleteProduk(id);
-        if (editingId === id) {
-          resetForm();
+  const loadData = useCallback(
+    async (kataCari: string, kategoriId: number | null, isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      try {
+        const session = await getAuthSession();
+        if (!session?.token) {
+          router.replace("/login");
+          return;
         }
-      },
+
+        const [resProduk, resRef] = await Promise.all([
+          fetchProdukApi(session.token, kataCari, kategoriId),
+          fetchReferensiProdukApi(session.token),
+        ]);
+
+        setDaftarProduk(resProduk.data);
+        setRingkasan(resProduk.ringkasan);
+        setDaftarKategori(resRef.kategori);
+      } catch (error) {
+        const msg =
+          error instanceof Error ? error.message : "Gagal memuat katalog produk.";
+        Alert.alert("Terjadi Kesalahan", msg);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [],
+  );
+
+  // Otomatis refresh setiap kali kembali dari halaman Form Tambah/Edit
+  useFocusEffect(
+    useCallback(() => {
+      loadData(search, selectedKategoriId);
+    }, [loadData, search, selectedKategoriId]),
+  );
+
+  const handleHapus = (item: ProdukData) => {
+    Alert.alert(
+      "Hapus Produk",
+      `Yakin ingin menghapus "${item.nama_produk}" beserta data stoknya?`,
+      [
+        { text: "Batal", style: "cancel" },
+        {
+          text: "Hapus",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              const session = await getAuthSession();
+              if (!session?.token) return;
+              await deleteProdukApi(session.token, item.id);
+              loadData(search, selectedKategoriId);
+            } catch (error) {
+              const msg =
+                error instanceof Error ? error.message : "Gagal menghapus produk.";
+              Alert.alert("Hapus Gagal", msg);
+            }
+          },
+        },
+      ],
     );
   };
 
-  const filteredProduk = produkList.filter((item) => {
-    const matchSearch =
-      item.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.kategori.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchKategori =
-      selectedKategori === "Semua" || item.kategori === selectedKategori;
-    return matchSearch && matchKategori;
-  });
+  const renderItemProduk = ({ item }: { item: ProdukData }) => {
+    const imgUrl = getStorageImageUrl(item.gambar_produk);
+    const stokSekarang = item.stok_produk?.stok_sekarang ?? 0;
+    const stokMin = item.stok_produk?.stok_minimum ?? 5;
+    const isHabis = stokSekarang <= 0;
+    const isMenipis = stokSekarang > 0 && stokSekarang <= stokMin;
 
-  return (
-    <ScrollView
-      style={tabStyles.screenContainer}
-      contentContainerStyle={tabStyles.scrollContent}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Kartu Header & Tombol Tambah */}
-      <View style={tabStyles.card}>
-        <View style={tabStyles.cardHeaderRow}>
-          <View style={tabStyles.badgeBlue}>
-            <Ionicons name="cube" size={13} color="#000000" />
-            <Text style={tabStyles.badgeBlueText}>Katalog Inventaris</Text>
-          </View>
-          <Text style={{ fontSize: 12, color: "#000000", fontWeight: "800" }}>
-            {filteredProduk.length} dari {produkList.length} BARANG
-          </Text>
+    return (
+      <View style={produkStyles.productCard}>
+        <View style={produkStyles.productThumb}>
+          {imgUrl ? (
+            <Image
+              source={{ uri: imgUrl }}
+              style={produkStyles.productThumbImg}
+              contentFit="cover"
+              transition={200}
+            />
+          ) : (
+            <Ionicons name="cube-outline" size={30} color="#2563EB" />
+          )}
         </View>
 
-        <Text style={tabStyles.sectionTitle}>Kelola Produk</Text>
-        <Text style={tabStyles.sectionSubtitle}>
-          Cari barang, perbarui harga/stok, atau daftarkan produk baru ke database minimarket.
-        </Text>
-
-        <TouchableOpacity
-          style={[
-            tabStyles.primaryBtn,
-            {
-              marginTop: 14,
-              backgroundColor: isFormOpen ? "#FFFFFF" : "#FFE600",
-            },
-          ]}
-          activeOpacity={0.8}
-          onPress={() => {
-            if (isFormOpen) {
-              resetForm();
-            } else {
-              handleOpenAddForm();
-            }
-          }}
-        >
-          <Ionicons
-            name={isFormOpen ? "close-circle" : "add-circle"}
-            size={18}
-            color="#000000"
-          />
-          <Text style={tabStyles.primaryBtnText}>
-            {isFormOpen ? "Tutup Form Input" : "Input Produk Baru"}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Formulir Input / Edit Produk */}
-      {isFormOpen && (
-        <View style={tabStyles.card}>
-          <View style={tabStyles.cardHeaderRow}>
-            <Text style={[tabStyles.sectionTitle, { fontSize: 15 }]}>
-              {editingId ? "Perbarui Data Produk" : "Formulir Tambah Produk"}
-            </Text>
-            {editingId && (
-              <TouchableOpacity onPress={resetForm}>
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: "#FF3366",
-                    fontWeight: "900",
-                    textTransform: "uppercase",
-                  }}
-                >
-                  Batal Edit
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Input Nama Produk */}
-          <View style={tabStyles.formInputGroup}>
-            <Text style={tabStyles.formLabel}>Nama Produk</Text>
-            <TextInput
-              style={tabStyles.formTextInput}
-              placeholder="Contoh: Susu UHT 1L"
-              placeholderTextColor="#6B7280"
-              value={namaInput}
-              onChangeText={setNamaInput}
-            />
-          </View>
-
-          {/* Kategori Selector */}
-          <View style={tabStyles.formInputGroup}>
-            <Text style={tabStyles.formLabel}>Kategori Produk</Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {AVAILABLE_KATEGORI.map((kat) => (
-                <TouchableOpacity
-                  key={kat}
-                  style={[
-                    tabStyles.secondaryBtn,
-                    {
-                      flex: 1,
-                      height: 42,
-                      paddingHorizontal: 8,
-                      backgroundColor:
-                        kategoriInput === kat ? "#FFE600" : "#FFFFFF",
-                      borderColor: "#000000",
-                    },
-                  ]}
-                  onPress={() => setKategoriInput(kat)}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "900",
-                      color: "#000000",
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    {kat}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+        <View style={produkStyles.productBody}>
+          <View style={produkStyles.topMetaRow}>
+            <View style={produkStyles.codeBadge}>
+              <Text style={produkStyles.codeBadgeText}>{item.kode_produk}</Text>
             </View>
-          </View>
-
-          {/* Row Harga & Stok */}
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={[tabStyles.formInputGroup, { flex: 1 }]}>
-              <Text style={tabStyles.formLabel}>Harga Jual (Rp)</Text>
-              <TextInput
-                style={tabStyles.formTextInput}
-                placeholder="Contoh: 15000"
-                placeholderTextColor="#6B7280"
-                keyboardType="numeric"
-                value={hargaInput}
-                onChangeText={setHargaInput}
-              />
-            </View>
-            <View style={[tabStyles.formInputGroup, { flex: 1 }]}>
-              <Text style={tabStyles.formLabel}>Jumlah Stok</Text>
-              <TextInput
-                style={tabStyles.formTextInput}
-                placeholder="Contoh: 50"
-                placeholderTextColor="#6B7280"
-                keyboardType="numeric"
-                value={stokInput}
-                onChangeText={setStokInput}
-              />
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={[
-              tabStyles.primaryBtn,
-              {
-                backgroundColor: editingId ? "#00C2CB" : "#10B981",
-                marginTop: 4,
-              },
-            ]}
-            activeOpacity={0.8}
-            onPress={handleSimpanProduk}
-          >
-            <Ionicons
-              name={editingId ? "save-outline" : "checkmark-circle"}
-              size={18}
-              color="#000000"
-            />
-            <Text style={tabStyles.primaryBtnText}>
-              {editingId ? "Simpan Perubahan" : "Simpan ke Database"}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Bar Pencarian */}
-      <View style={tabStyles.searchWrapper}>
-        <Ionicons name="search" size={18} color="#000000" />
-        <TextInput
-          style={tabStyles.searchInput}
-          placeholder="Cari nama atau kategori..."
-          placeholderTextColor="#6B7280"
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-        {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery("")}>
-            <Ionicons name="close-circle" size={18} color="#000000" />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Filter Kategori Chips - Horizontal Scroll Neobrutalism Chips */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
-      >
-        {["Semua", ...AVAILABLE_KATEGORI].map((kategori) => {
-          const isSelected = selectedKategori === kategori;
-          return (
-            <TouchableOpacity
-              key={kategori}
-              style={{
-                paddingHorizontal: 14,
-                paddingVertical: 8,
-                borderRadius: 6,
-                backgroundColor: isSelected ? "#00C2CB" : "#FFFFFF",
-                borderWidth: 2,
-                borderColor: "#000000",
-                shadowColor: "#000000",
-                shadowOffset: { width: 2, height: 2 },
-                shadowOpacity: 1,
-                shadowRadius: 0,
-                elevation: 2,
-              }}
-              onPress={() => setSelectedKategori(kategori)}
+            <View
+              style={
+                isHabis
+                  ? produkStyles.stockBadgeRed
+                  : isMenipis
+                    ? produkStyles.stockBadgeAmber
+                    : produkStyles.stockBadgeGreen
+              }
             >
               <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: "900",
-                  color: "#000000",
-                  textTransform: "uppercase",
-                }}
+                style={
+                  isHabis
+                    ? produkStyles.stockTextRed
+                    : isMenipis
+                      ? produkStyles.stockTextAmber
+                      : produkStyles.stockTextGreen
+                }
               >
-                {kategori}
+                {isHabis
+                  ? "Stok Habis"
+                  : `Stok: ${stokSekarang} ${item.satuan?.nama_satuan || ""}`}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={produkStyles.productTitle} numberOfLines={1}>
+            {item.nama_produk}
+          </Text>
+          <Text style={produkStyles.productCategory}>
+            {item.kategori?.nama_kategori || "-"} • Stok Awal:{" "}
+            {item.stok_produk?.stok_awal ?? 0}
+          </Text>
+
+          <View style={produkStyles.bottomActionRow}>
+            <View>
+              <Text style={produkStyles.priceSell}>
+                {formatRupiah(item.harga_jual)}
+              </Text>
+              <Text style={produkStyles.priceBuy}>
+                Modal: {formatRupiah(item.harga_beli)}
+              </Text>
+            </View>
+
+            <View style={produkStyles.actionButtons}>
+              <TouchableOpacity
+                style={produkStyles.btnEdit}
+                onPress={() =>
+                  router.push({
+                    pathname: "/produk-form",
+                    params: { id: String(item.id) },
+                  } as never)
+                }
+              >
+                <Ionicons name="create-outline" size={17} color="#2563EB" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={produkStyles.btnDelete}
+                onPress={() => handleHapus(item)}
+              >
+                <Ionicons name="trash-outline" size={17} color="#DC2626" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <View style={produkStyles.container}>
+      {/* Header KPI + Pencarian + Filter Kategori */}
+      <View style={produkStyles.headerSection}>
+        <View style={produkStyles.kpiRow}>
+          <View style={produkStyles.kpiCardBlue}>
+            <Text style={produkStyles.kpiLabel}>Total Produk</Text>
+            <Text style={produkStyles.kpiValueBlue}>
+              {ringkasan.total_produk} Item
+            </Text>
+          </View>
+          <View style={produkStyles.kpiCardAmber}>
+            <Text style={produkStyles.kpiLabel}>Stok Menipis</Text>
+            <Text style={produkStyles.kpiValueAmber}>
+              {ringkasan.stok_menipis} Item
+            </Text>
+          </View>
+        </View>
+
+        <View style={produkStyles.searchBox}>
+          <Ionicons name="search" size={18} color="#64748B" />
+          <TextInput
+            style={produkStyles.searchInput}
+            placeholder="Cari nama atau kode produk..."
+            placeholderTextColor="#94A3B8"
+            value={search}
+            onChangeText={setSearch}
+          />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch("")}>
+              <Ionicons name="close-circle" size={18} color="#94A3B8" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={produkStyles.chipScroll}
+        >
+          <TouchableOpacity
+            style={[
+              produkStyles.chip,
+              selectedKategoriId === null && produkStyles.chipActive,
+            ]}
+            onPress={() => setSelectedKategoriId(null)}
+          >
+            <Text
+              style={[
+                produkStyles.chipText,
+                selectedKategoriId === null && produkStyles.chipTextActive,
+              ]}
+            >
+              Semua
+            </Text>
+          </TouchableOpacity>
+
+          {daftarKategori.map((kat) => (
+            <TouchableOpacity
+              key={kat.id}
+              style={[
+                produkStyles.chip,
+                selectedKategoriId === kat.id && produkStyles.chipActive,
+              ]}
+              onPress={() => setSelectedKategoriId(kat.id)}
+            >
+              <Text
+                style={[
+                  produkStyles.chipText,
+                  selectedKategoriId === kat.id && produkStyles.chipTextActive,
+                ]}
+              >
+                {kat.nama_kategori}
               </Text>
             </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+          ))}
+        </ScrollView>
+      </View>
 
-      {/* Daftar Produk */}
-      {filteredProduk.length === 0 ? (
-        <View
-          style={[
-            tabStyles.card,
-            { alignItems: "center", paddingVertical: 28 },
-          ]}
-        >
-          <Ionicons name="cube-outline" size={36} color="#000000" />
-          <Text
-            style={{
-              fontSize: 15,
-              fontWeight: "900",
-              color: "#000000",
-              marginTop: 8,
-              textTransform: "uppercase",
-            }}
-          >
-            Tidak ada produk yang cocok
-          </Text>
-          <Text style={{ fontSize: 12, color: "#4B5563", fontWeight: "600", marginTop: 2 }}>
-            Coba ubah kata kunci pencarian atau kategori
-          </Text>
+      {loading ? (
+        <View style={produkStyles.emptyBox}>
+          <ActivityIndicator size="large" color="#2563EB" />
         </View>
       ) : (
-        filteredProduk.map((item) => {
-          const isLowStock = item.stok <= 10;
-          return (
-            <View key={item.id} style={tabStyles.listItemCard}>
-              <View style={tabStyles.listItemLeft}>
-                <View
-                  style={[
-                    tabStyles.iconBox,
-                    isLowStock && { backgroundColor: "#FF00FF" },
-                  ]}
-                >
-                  <Ionicons
-                    name="cube-outline"
-                    size={22}
-                    color="#000000"
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={tabStyles.listItemTitle}>{item.nama}</Text>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 6,
-                      marginTop: 2,
-                    }}
-                  >
-                    <Text style={tabStyles.listItemMeta}>{item.kategori}</Text>
-                    <Text style={{ color: "#000000", fontWeight: "900" }}>•</Text>
-                    <Text
-                      style={[
-                        tabStyles.listItemMeta,
-                        isLowStock && {
-                          color: "#FF3366",
-                          fontWeight: "900",
-                        },
-                      ]}
-                    >
-                      Stok: {item.stok} pcs
-                    </Text>
-                    {isLowStock && (
-                      <View
-                        style={{
-                          backgroundColor: "#FF00FF",
-                          borderWidth: 1.5,
-                          borderColor: "#000000",
-                          paddingHorizontal: 6,
-                          paddingVertical: 1,
-                          borderRadius: 4,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 10,
-                            color: "#000000",
-                            fontWeight: "900",
-                            textTransform: "uppercase",
-                          }}
-                        >
-                          Menipis
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              </View>
-
-              <View style={{ alignItems: "flex-end", gap: 6 }}>
-                <Text style={tabStyles.listItemPrice}>
-                  Rp {item.harga.toLocaleString("id-ID")}
-                </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 8,
-                  }}
-                >
-                  <TouchableOpacity
-                    style={{
-                      padding: 6,
-                      backgroundColor: "#FFE600",
-                      borderRadius: 4,
-                      borderWidth: 1.5,
-                      borderColor: "#000000",
-                    }}
-                    onPress={() => handleEditPress(item)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Ionicons name="pencil-outline" size={15} color="#000000" />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={{
-                      padding: 6,
-                      backgroundColor: "#FF3366",
-                      borderRadius: 4,
-                      borderWidth: 1.5,
-                      borderColor: "#000000",
-                    }}
-                    onPress={() => handleHapusProduk(item.id, item.nama)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Ionicons name="trash-outline" size={15} color="#000000" />
-                  </TouchableOpacity>
-                </View>
-              </View>
+        <FlatList
+          data={daftarProduk}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={renderItemProduk}
+          contentContainerStyle={produkStyles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => loadData(search, selectedKategoriId, true)}
+              colors={["#2563EB"]}
+            />
+          }
+          ListEmptyComponent={
+            <View style={produkStyles.emptyBox}>
+              <Ionicons name="cube-outline" size={44} color="#94A3B8" />
+              <Text style={produkStyles.emptyTitle}>Belum ada produk</Text>
+              <Text style={produkStyles.emptySubtitle}>
+                Tekan tombol &quot;+ Tambah&quot; di kanan bawah untuk menambahkan barang.
+              </Text>
             </View>
-          );
-        })
+          }
+        />
       )}
-    </ScrollView>
+
+      {/* Floating Action Button Tambah Produk */}
+      <TouchableOpacity
+        style={produkStyles.fabButton}
+        activeOpacity={0.85}
+        onPress={() => router.push("/produk-form" as never)}
+      >
+        <Ionicons name="add" size={22} color="#FFFFFF" />
+        <Text style={produkStyles.fabText}>Tambah</Text>
+      </TouchableOpacity>
+    </View>
   );
 }

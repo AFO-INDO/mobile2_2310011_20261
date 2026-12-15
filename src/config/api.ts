@@ -10,6 +10,12 @@ export const API_ENDPOINTS = {
   UPDATE_PROFILE: `${API_BASE_URL}/profile`,
   UPDATE_PASSWORD: `${API_BASE_URL}/profile/password`,
   UPDATE_PHOTO: `${API_BASE_URL}/profile/photo`,
+  PRODUK: `${API_BASE_URL}/produk`,
+  PRODUK_REFERENSI: `${API_BASE_URL}/produk/referensi`,
+  KATEGORI: `${API_BASE_URL}/kategori`,
+  SATUAN: `${API_BASE_URL}/satuan`,
+  PELANGGAN: `${API_BASE_URL}/pelanggan`,
+  SUPPLIER: `${API_BASE_URL}/supplier`,
   LOGOUT: `${API_BASE_URL}/logout`,
 };
 
