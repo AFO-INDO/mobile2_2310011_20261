@@ -67,6 +67,36 @@ export default function RootLayout() {
             headerShadowVisible: false,
           }}
         />
+        <Stack.Screen
+          name="barang-masuk"
+          options={{
+            title: "TRANSAKSI BARANG MASUK",
+            headerStyle: { backgroundColor: "#F5F0E6" },
+            headerTintColor: "#000000",
+            headerTitleStyle: { fontWeight: "900" },
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="barang-masuk-form"
+          options={{
+            title: "CATAT BARANG MASUK",
+            headerStyle: { backgroundColor: "#F5F0E6" },
+            headerTintColor: "#000000",
+            headerTitleStyle: { fontWeight: "900" },
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="barang-masuk-detail"
+          options={{
+            title: "DETAIL FAKTUR MASUK",
+            headerStyle: { backgroundColor: "#F5F0E6" },
+            headerTintColor: "#000000",
+            headerTitleStyle: { fontWeight: "900" },
+            headerShadowVisible: false,
+          }}
+        />
       </Stack>
     </StoreProvider>
   );

@@ -179,7 +179,19 @@ export default function HomeScreen() {
               <Text style={homeStyles.menuLabel}>Supplier</Text>
             </TouchableOpacity>
 
-            {/* 6. Profil */}
+            {/* 6. Barang Masuk */}
+            <TouchableOpacity
+              style={homeStyles.menuItem}
+              activeOpacity={0.7}
+              onPress={() => handleMenuPress("Barang Masuk", "/barang-masuk")}
+            >
+              <View style={[homeStyles.menuIconWrapper, homeStyles.iconBgTeal]}>
+                <Ionicons name="download" size={26} color="#000000" />
+              </View>
+              <Text style={homeStyles.menuLabel}>Barang Masuk</Text>
+            </TouchableOpacity>
+
+            {/* 7. Profil */}
             <TouchableOpacity
               style={homeStyles.menuItem}
               activeOpacity={0.7}
